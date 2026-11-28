@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { AD_ACCOUNTS, AD_CLIENT } from '@/lib/adsense';
+import { AD_ACCOUNTS } from '@/lib/adsense';
 import { SiteBeacon } from "@/components/SiteBeacon";
 import { Noto_Serif_Devanagari, Inter } from 'next/font/google';
 import './globals.css';
@@ -50,11 +50,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {AD_ACCOUNTS.map((account) => (
           <meta key={account} name="google-adsense-account" content={account} />
         ))}
-        <script
-          async
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${AD_CLIENT}`}
-          crossOrigin="anonymous"
-        />
+        {/* One AdSense code snippet per account, the primary first (owner, 27 Nov 2026: "check box nya bergeser ke cuplikan
+            adsense … bikinin cuplikanya manual"), so every account can verify the site by the code-snippet method. */}
+        {AD_ACCOUNTS.map((account) => (
+          <script
+            key={`ads-${account}`}
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${account}`}
+            crossOrigin="anonymous"
+          />
+        ))}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
