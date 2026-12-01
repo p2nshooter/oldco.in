@@ -49,16 +49,16 @@ jobs:
       # skip them with a LOUD notice instead of failing the whole run red —
       # the build above already proved the site compiles. Add the secrets in
       # GitHub → Settings → Secrets and variables → Actions:
-      #   CLOUDFLARE_API_TOKEN  (same token as the ulyah.com repo)
+      #   CLOUDFLARE_API_KEY (+ CLOUDFLARE_EMAIL)  (same token as the ulyah.com repo)
       #   CLOUDFLARE_ACCOUNT_ID (same account id as the ulyah.com repo)
       - name: Check Cloudflare secrets
         id: cf
         run: |
-          if [ -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] && [ -n "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
+          if [ -n "${{ secrets.CLOUDFLARE_API_KEY }}" ] && [ -n "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not set — build succeeded but deploy was SKIPPED. Add both secrets (Settings → Secrets and variables → Actions) and re-run this workflow to go live."
+            echo "::warning::CLOUDFLARE_API_KEY (+ CLOUDFLARE_EMAIL) / CLOUDFLARE_ACCOUNT_ID secrets are not set — build succeeded but deploy was SKIPPED. Add both secrets (Settings → Secrets and variables → Actions) and re-run this workflow to go live."
           fi
 
       # Wrangler refuses to publish without a registered workers.dev subdomain
@@ -67,26 +67,28 @@ jobs:
         if: steps.cf.outputs.ok == 'true'
         run: |
           set -e
-          current=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+          current=$(curl -s -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
           existing=$(node -e "try{const d=JSON.parse(process.argv[1]);process.stdout.write(d.result&&d.result.subdomain?d.result.subdomain:'')}catch(e){}" "$current")
           if [ -n "$existing" ]; then
             echo "workers.dev subdomain already registered: $existing"
           else
             echo "Registering workers.dev subdomain 'oldco'..."
-            curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            curl -s -X PUT -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" -H "Content-Type: application/json" \
               -d '{"subdomain":"oldco"}' \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
           fi
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy to Cloudflare Workers
         if: steps.cf.outputs.ok == 'true'
         run: npx opennextjs-cloudflare deploy
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # Attaches oldco.in / www.oldco.in to this Worker and creates the
@@ -101,7 +103,7 @@ jobs:
         continue-on-error: true
         run: |
           set -e
-          zone=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+          zone=$(curl -s -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" \
             "https://api.cloudflare.com/client/v4/zones?name=oldco.in" \
             | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||'')}catch(e){}")
           if [ -z "$zone" ]; then
@@ -111,21 +113,22 @@ jobs:
           echo "Zone id: $zone"
           for host in oldco.in www.oldco.in; do
             for type in A AAAA CNAME; do
-              ids=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              ids=$(curl -s -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" \
                 "https://api.cloudflare.com/client/v4/zones/$zone/dns_records?type=$type&name=$host" \
                 | node -e "try{const d=JSON.parse(require('fs').readFileSync(0,'utf8'));(d.result||[]).forEach(r=>console.log(r.id))}catch(e){}")
               for id in $ids; do
                 echo "Deleting conflicting $type record for $host ($id)..."
-                curl -s -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+                curl -s -X DELETE -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" \
                   "https://api.cloudflare.com/client/v4/zones/$zone/dns_records/$id" > /dev/null
               done
             done
             echo "Attaching $host ..."
-            curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+            curl -s -X PUT -H "X-Auth-Email: ${CLOUDFLARE_EMAIL}" -H "X-Auth-Key: ${CLOUDFLARE_API_KEY}" -H "Content-Type: application/json" \
               -d "{\"hostname\":\"$host\",\"zone_id\":\"$zone\",\"service\":\"oldco-in\",\"environment\":\"production\"}" \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains"
             echo
           done
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
