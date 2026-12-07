@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { AD_ACCOUNTS } from '@/lib/adsense';
 import { SiteBeacon } from "@/components/SiteBeacon";
 import { Noto_Serif_Devanagari, Inter } from 'next/font/google';
 import './globals.css';
@@ -45,21 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="hi" className={`${deva.variable} ${inter.variable}`}>
       <head>
-        {/* Google AdSense (owner, 7 Nov 2026): one google-adsense-account meta tag per authorised account and ONE
-            loader, the primary account — src/lib/adsense.ts. */}
-        {AD_ACCOUNTS.map((account) => (
-          <meta key={account} name="google-adsense-account" content={account} />
-        ))}
-        {/* One AdSense code snippet per account, the primary first (owner, 27 Nov 2026: "check box nya bergeser ke cuplikan
-            adsense … bikinin cuplikanya manual"), so every account can verify the site by the code-snippet method. */}
-        {AD_ACCOUNTS.map((account) => (
-          <script
-            key={`ads-${account}`}
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${account}`}
-            crossOrigin="anonymous"
-          />
-        ))}
+        {/* AdSense dibersihkan (pemilik, 7 Des 2026) sampai ada kode baru — tanpa cuplikan, tag meta, maupun ads.txt. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
